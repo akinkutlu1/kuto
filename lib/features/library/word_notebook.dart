@@ -208,7 +208,7 @@ class _WordNotebookPageState extends State<WordNotebookPage> {
     }).toList();
     if (changed) {
       _saveTrash();
-      SyncService().syncAll();
+      SyncService().pushNotebookAndProgress().catchError((_) {});
     }
   }
 

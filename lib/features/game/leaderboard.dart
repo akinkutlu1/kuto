@@ -47,32 +47,30 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
           ),
         ),
       ),
+      // Yalnızca bu moddaki en iyi 100 skor okunur (best_<alan> düz alanı);
+      // tüm koleksiyonu okumak kullanıcı sayısıyla birlikte büyürdü.
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
             .collection('game_scores')
+            .orderBy(FieldPath(['best_$_field']), descending: true)
+            .limit(100)
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
           final docs = snapshot.data?.docs ?? [];
-          // Her kullanıcı için bu seviyedeki en yüksek puanı çek
+          // Her kullanıcının bu moddaki en yüksek puanı
           final List<_Entry> entries = [];
           for (final d in docs) {
             final data = d.data() as Map<String, dynamic>;
             // Eski kayıtlarda isim yerine e-posta yazılmış olabilir: maskele
             final name = maskPublicName((data['name'] as String?) ?? '');
-            int best = 0;
-            final levelMap = (data[_field] as Map<String, dynamic>?) ?? {};
-            for (final v in levelMap.values) {
-              final n = (v as num?)?.toInt() ?? 0;
-              if (n > best) best = n;
-            }
+            final best = (data['best_$_field'] as num?)?.toInt() ?? 0;
             if (best > 0) entries.add(_Entry(name: name, score: best));
           }
 
           entries.sort((a, b) => b.score.compareTo(a.score));
-          if (entries.length > 100) entries.removeRange(100, entries.length);
           if (entries.isEmpty) {
             return Center(
               child: Text(

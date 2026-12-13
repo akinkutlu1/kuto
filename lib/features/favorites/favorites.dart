@@ -37,7 +37,7 @@ Future<void> _setFavorite(String level, int index, bool fav) async {
   final set = readIntSetPref(prefs, '${level}_favorites');
   fav ? set.add(index) : set.remove(index);
   await writeIntSetPref(prefs, '${level}_favorites', set);
-  SyncService().syncAll();
+  SyncService().scheduleLevelSync();
 }
 
 Future<void> _speak(String t) async {

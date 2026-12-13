@@ -190,7 +190,7 @@ class _LearnWordPageState extends State<LearnWordPage> {
     _next();
     final prefs = await SharedPreferences.getInstance();
     await writeIntSetPref(prefs, '${_l}_learned', _known);
-    SyncService().syncAll();
+    SyncService().scheduleLevelSync();
     if (!mounted || wasKnown) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -206,7 +206,7 @@ class _LearnWordPageState extends State<LearnWordPage> {
                 _sessionLearned = (_sessionLearned - 1).clamp(0, 1 << 30);
               });
               await writeIntSetPref(prefs, '${_l}_learned', _known);
-              SyncService().syncAll();
+              SyncService().scheduleLevelSync();
             },
           ),
         ),
@@ -221,7 +221,7 @@ class _LearnWordPageState extends State<LearnWordPage> {
     });
     final prefs = await SharedPreferences.getInstance();
     await writeIntSetPref(prefs, '${_l}_favorites', _favs);
-    SyncService().syncAll();
+    SyncService().scheduleLevelSync();
   }
 
   void _jump([String? raw]) {

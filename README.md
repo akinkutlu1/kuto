@@ -1,4 +1,4 @@
-# learn_words
+# Kuto
 
 A new Flutter project.
 

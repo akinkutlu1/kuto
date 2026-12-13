@@ -15,6 +15,23 @@ class WordGameRules {
   static const int streakStep = 5;
 }
 
+/// `game_scores` belgesindeki her seviye alanı (mod → skor haritası) için en
+/// yüksek skor: `{'best_<alan>': skor}`. Liderlik tablosu bu düz alanlara göre
+/// sıralı ve sınırlı sorgu yapar (tüm koleksiyonu okumadan).
+Map<String, int> bestScoreFields(Map<String, dynamic> data) {
+  final out = <String, int>{};
+  for (final e in data.entries) {
+    if (e.key.startsWith('best_') || e.value is! Map) continue;
+    var best = 0;
+    for (final v in (e.value as Map).values) {
+      final n = v is num ? v.toInt() : 0;
+      if (n > best) best = n;
+    }
+    if (best > 0) out['best_${e.key}'] = best;
+  }
+  return out;
+}
+
 /// "1. about" / "1 about" satırlarından {1: about} haritası.
 Map<int, String> parseWordList(String content) {
   final map = <int, String>{};

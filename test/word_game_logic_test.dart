@@ -99,4 +99,15 @@ void main() {
       }
     }
   });
+
+  test('skor belgesinden mod başına en iyi skor alanları', () {
+    final best = bestScoreFields({
+      'name': 'ak***',
+      'A1-A2': {'TR-ENG': 12, 'ENG-TR': 30},
+      'A1-A2_timed': {'TR-ENG': 0},
+      'B1-B2': {'ENG-TR': 7},
+      'best_A1-A2': 5, // eski değer yeniden hesaplanır, kaynak sayılmaz
+    });
+    expect(best, {'best_A1-A2': 30, 'best_B1-B2': 7});
+  });
 }

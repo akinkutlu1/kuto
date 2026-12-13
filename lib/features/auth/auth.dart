@@ -615,7 +615,10 @@ class WaitingListPage extends StatelessWidget {
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
-                        onPressed: () async => await FirebaseAuth.instance.signOut(),
+                        onPressed: () async {
+                          await SyncService().flushLevelSync();
+                          await FirebaseAuth.instance.signOut();
+                        },
                         icon: const Icon(Icons.logout, size: 16),
                         label: const Text('Cikis Yap'),
                         style: OutlinedButton.styleFrom(

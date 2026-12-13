@@ -237,14 +237,27 @@ class _WordGamePageState extends State<WordGamePage> {
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
-        await FirebaseFirestore.instance
-            .collection('game_scores')
-            .doc(user.uid)
-            .set({
-              'name': publicNameOf(user.displayName, user.email),
-              'updated_at': FieldValue.serverTimestamp(),
-              _scoreField: {widget.mode: _highScore},
-            }, SetOptions(merge: true));
+        final db = FirebaseFirestore.instance;
+        final ref = db.collection('game_scores').doc(user.uid);
+        // Rekor seyrek olduğundan 1 okuma + 1 yazma; en iyi skor düz alana
+        // (best_<alan>) da yazılır ki sıralama sınırlı sorguyla okunabilsin.
+        await db.runTransaction((tx) async {
+          final data = Map<String, dynamic>.of(
+            (await tx.get(ref)).data() ?? const {},
+          );
+          final modes = Map<String, dynamic>.of(
+            (data[_scoreField] as Map?)?.cast<String, dynamic>() ?? const {},
+          );
+          final old = (modes[widget.mode] as num?)?.toInt() ?? 0;
+          modes[widget.mode] = max(old, _highScore);
+          data[_scoreField] = modes;
+          tx.set(ref, {
+            'name': publicNameOf(user.displayName, user.email),
+            'updated_at': FieldValue.serverTimestamp(),
+            _scoreField: {widget.mode: modes[widget.mode]},
+            ...bestScoreFields({_scoreField: modes}),
+          }, SetOptions(merge: true));
+        });
       }
     } catch (_) {}
   }

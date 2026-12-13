@@ -42,7 +42,7 @@ class MyApp extends StatelessWidget {
       valueListenable: ThemeController.instance.mode,
       builder: (context, themeMode, _) {
         return MaterialApp(
-          title: 'Kelime Ezberleme',
+          title: 'Kuto',
           debugShowCheckedModeBanner: false,
           scrollBehavior: const _AppScrollBehavior(),
           builder: (context, child) {
@@ -219,7 +219,7 @@ class _MainScreenState extends State<MainScreen> {
       await prefs.setInt('stats_yearly_count', y);
       await prefs.setString('stats_last_counted_day', _todayKey);
       // Buluta gönder
-      SyncService().syncAll();
+      SyncService().scheduleLevelSync();
     }
   }
 

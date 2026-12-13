@@ -329,7 +329,7 @@ class _Brand extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         const Text(
-          'Kelime Ezberleme',
+          'Kuto',
           style: TextStyle(
             color: Colors.white,
             fontSize: 20,
@@ -615,7 +615,7 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      '© ${DateTime.now().year} Kelime Ezberleme · Kayıt sonrası hesabın yönetici onayıyla açılır.',
+      '© ${DateTime.now().year} Kuto · Kayıt sonrası hesabın yönetici onayıyla açılır.',
       textAlign: TextAlign.center,
       style: TextStyle(color: Colors.white.withOpacity(0.45), fontSize: 12),
     );

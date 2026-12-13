@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
-        android:label="learn_words"
+        android:label="Kuto"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

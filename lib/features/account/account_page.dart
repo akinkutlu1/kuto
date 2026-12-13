@@ -552,7 +552,10 @@ class _AccountPageState extends State<AccountPage> {
         ],
       ),
     );
-    if (ok == true) await FirebaseAuth.instance.signOut();
+    if (ok == true) {
+      await SyncService().flushLevelSync();
+      await FirebaseAuth.instance.signOut();
+    }
   }
 }
 

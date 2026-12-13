@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/cards/card_order.dart';
+import '../../features/game/word_game_logic.dart' show bestScoreFields;
 
 class SyncService {
   static final SyncService _instance = SyncService._internal();
@@ -14,6 +16,50 @@ class SyncService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userDocSub;
+
+  // ── Biriktirilmiş yazma ─────────────────────────────────────────────────────
+  // Favori / öğrenilen / istatistik değişiklikleri her dokunuşta ayrı ayrı
+  // yazılmaz; kısa bir süre biriktirilip tek `set` ile gönderilir. Böylece
+  // Firestore yazma kotası (ücretsiz planda günde 20 bin) çok daha geç dolar.
+  Timer? _levelSyncTimer;
+  AppLifecycleListener? _lifecycle;
+
+  /// Favori, öğrenilen ve istatistik değişikliğinden sonra çağrılır. Değişiklik
+  /// [delay] kadar biriktirilir; uygulama arka plana geçerse hemen gönderilir.
+  void scheduleLevelSync({Duration delay = const Duration(seconds: 3)}) {
+    if (_auth.currentUser == null) return;
+    _lifecycle ??= AppLifecycleListener(
+      onStateChange: (s) {
+        if (s == AppLifecycleState.hidden ||
+            s == AppLifecycleState.paused ||
+            s == AppLifecycleState.detached) {
+          flushLevelSync();
+        }
+      },
+    );
+    _levelSyncTimer?.cancel();
+    _levelSyncTimer = Timer(delay, flushLevelSync);
+  }
+
+  /// Bekleyen favori / öğrenilen / istatistik değişikliklerini tek yazmayla
+  /// gönderir (bekleyen yoksa bir şey yapmaz).
+  Future<void> flushLevelSync() async {
+    final pending = _levelSyncTimer?.isActive ?? false;
+    _levelSyncTimer?.cancel();
+    _levelSyncTimer = null;
+    if (!pending) return;
+    final user = _auth.currentUser;
+    if (user == null) return;
+    try {
+      await ensureRemoteCardOrder();
+      await _db
+          .collection('users')
+          .doc(user.uid)
+          .set(await _levelPayload(), SetOptions(merge: true));
+    } catch (_) {
+      // Ağ yoksa sonraki senkronda gönderilir.
+    }
+  }
 
   // ── Kart sırası (A/B/C, sürüm 2) ────────────────────────────────────────────
   final Set<String> _cardOrderReady = {};
@@ -112,12 +158,19 @@ class SyncService {
     if (user == null) return; // oturum yoksa senkron yok
 
     try {
+      await _backfillBestScores(user);
+    } catch (_) {}
+
+    try {
       await ensureRemoteCardOrder();
       // Açılışta buluttaki veriler her zaman kanonik olacak şekilde yereli güncelle
       await forcePullRemoteOverwriteLocal();
-      await _syncStats(user);
-      await _syncFavorites(user);
-      await _syncLearned(user);
+      _levelSyncTimer?.cancel();
+      _levelSyncTimer = null;
+      await _db
+          .collection('users')
+          .doc(user.uid)
+          .set(await _levelPayload(), SetOptions(merge: true));
     } catch (_) {
       // Ağ yoksa sessizce geç
     }
@@ -149,18 +202,47 @@ class SyncService {
     await prefs.setInt(prefKey('progress_updated_at'), DateTime.now().millisecondsSinceEpoch);
   }
 
-  /// Eylem sonrası push: cihazdaki notebook & progress değerlerini Firestore'a yazar.
+  /// Eylem sonrası push: cihazdaki defter, çöp kutusu ve ilerleme değerlerini
+  /// tek yazmayla Firestore'a gönderir. Bekleyen favori / öğrenilen
+  /// değişiklikleri de aynı yazmaya katılır.
   Future<void> pushNotebookAndProgress() async {
     final user = _auth.currentUser;
     if (user == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    var orderOk = true;
     try {
       await ensureRemoteCardOrder();
-      await _syncLastWord(user);
     } catch (_) {
       // bulut kart sırası çevrilemedi; ilerleme sonraki senkronda gönderilir
+      orderOk = false;
     }
-    await _syncNotebookWords(user);
-    await _syncNotebookTrash(user);
+    final data = <String, dynamic>{
+      'notebook_words':
+          json.decode(prefs.getString(prefKey('notebook_words')) ?? '[]'),
+      'notebook_trash':
+          json.decode(prefs.getString(prefKey('notebook_trash')) ?? '[]'),
+      'updated_at': FieldValue.serverTimestamp(),
+      if (orderOk) ..._progressPayload(prefs),
+      if (orderOk && (_levelSyncTimer?.isActive ?? false))
+        ...await _levelPayload(),
+    };
+    try {
+      await _db
+          .collection('users')
+          .doc(user.uid)
+          .set(data, SetOptions(merge: true));
+    } catch (e) {
+      // ignore: avoid_print
+      print('sync notebook error: $e');
+      rethrow;
+    }
+    if (data.containsKey('favorites')) {
+      _levelSyncTimer?.cancel();
+      _levelSyncTimer = null;
+    }
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    await prefs.setInt(prefKey('notebook_updated_at'), nowMs);
+    if (orderOk) await prefs.setInt(prefKey('progress_updated_at'), nowMs);
   }
 
   /// Manuel senkron: cihazdaki ve buluttaki veriyi karşılaştırır,
@@ -296,110 +378,58 @@ class SyncService {
     }
   }
 
-  Future<void> _syncStats(User user) async {
+  /// Eski skor belgelerine liderlik tablosunun sıraladığı `best_<alan>`
+  /// alanlarını bir kez ekler (kullanıcı başına 1 okuma, gerekirse 1 yazma).
+  Future<void> _backfillBestScores(User user) async {
     final prefs = await SharedPreferences.getInstance();
-    final monthly = prefs.getInt('stats_monthly_count') ?? 0;
-    final yearly = prefs.getInt('stats_yearly_count') ?? 0;
-    final lastMonth = prefs.getString('stats_last_month') ?? '';
-    final lastYear = prefs.getInt('stats_last_year') ?? 0;
+    final flag = '${user.uid}_best_scores_v1';
+    if (prefs.getBool(flag) == true) return;
+    final ref = _db.collection('game_scores').doc(user.uid);
+    final data = (await ref.get()).data();
+    if (data != null) {
+      final best = bestScoreFields(data);
+      final missing = {
+        for (final e in best.entries)
+          if (data[e.key] != e.value) e.key: e.value,
+      };
+      if (missing.isNotEmpty) {
+        await ref.set(missing, SetOptions(merge: true));
+      }
+    }
+    await prefs.setBool(flag, true);
+  }
 
-    await _db.collection('users').doc(user.uid).set({
+  /// İstatistik, favoriler ve öğrenilenler (tek yazma için alan haritası).
+  Future<Map<String, dynamic>> _levelPayload() async {
+    final prefs = await SharedPreferences.getInstance();
+    List<String> list(String base) => prefs.getStringList(prefKey(base)) ?? [];
+    return {
       'stats': {
-        'monthly_count': monthly,
-        'yearly_count': yearly,
-        'last_month': lastMonth,
-        'last_year': lastYear,
+        'monthly_count': prefs.getInt('stats_monthly_count') ?? 0,
+        'yearly_count': prefs.getInt('stats_yearly_count') ?? 0,
+        'last_month': prefs.getString('stats_last_month') ?? '',
+        'last_year': prefs.getInt('stats_last_year') ?? 0,
         'updated_at': FieldValue.serverTimestamp(),
-      }
-    }, SetOptions(merge: true));
-  }
-
-  Future<void> _syncFavorites(User user) async {
-    final prefs = await SharedPreferences.getInstance();
-    final favA = prefs.getStringList(prefKey('A_favorites')) ?? [];
-    final favB = prefs.getStringList(prefKey('B_favorites')) ?? [];
-    final favC = prefs.getStringList(prefKey('C_favorites')) ?? [];
-
-    await _db.collection('users').doc(user.uid).set({
+      },
       'favorites': {
-        'A': favA,
-        'B': favB,
-        'C': favC,
+        for (final l in const ['A', 'B', 'C']) l: list('${l}_favorites'),
         'updated_at': FieldValue.serverTimestamp(),
-      }
-    }, SetOptions(merge: true));
-  }
-
-  Future<void> _syncLastWord(User user) async {
-    final prefs = await SharedPreferences.getInstance();
-    final aIdx = prefs.getInt(prefKey('A_word_index')) ?? 1;
-    final bIdx = prefs.getInt(prefKey('B_word_index')) ?? 1;
-    final cIdx = prefs.getInt(prefKey('C_word_index')) ?? 1;
-
-    await _db.collection('users').doc(user.uid).set({
-      'progress': {
-        'A': aIdx,
-        'B': bIdx,
-        'C': cIdx,
-        'updated_at': FieldValue.serverTimestamp(),
-      }
-    }, SetOptions(merge: true));
-
-    // Yerelde son güncelleme zamanını işaretle (loop önlemek için)
-    await prefs.setInt(prefKey('progress_updated_at'), DateTime.now().millisecondsSinceEpoch);
-  }
-
-  Future<void> _syncNotebookWords(User user) async {
-    final prefs = await SharedPreferences.getInstance();
-    final notebookJson = prefs.getString(prefKey('notebook_words')) ?? '[]';
-    final notebookWords = json.decode(notebookJson) as List;
-
-    try {
-      await _db.collection('users').doc(user.uid).set({
-        'notebook_words': notebookWords,
-        'updated_at': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    } catch (e) {
-      // Hata logu (isteğe bağlı: debug print)
-      // ignore: avoid_print
-      print('sync notebook error: $e');
-      rethrow;
-    }
-
-    await prefs.setInt(prefKey('notebook_updated_at'), DateTime.now().millisecondsSinceEpoch);
-  }
-
-  Future<void> _syncNotebookTrash(User user) async {
-    final prefs = await SharedPreferences.getInstance();
-    final trashJson = prefs.getString(prefKey('notebook_trash')) ?? '[]';
-    final trashWords = json.decode(trashJson) as List;
-
-    try {
-      await _db.collection('users').doc(user.uid).set({
-        'notebook_trash': trashWords,
-        'updated_at': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    } catch (e) {
-      // ignore: avoid_print
-      print('sync trash error: $e');
-      rethrow;
-    }
-  }
-
-  Future<void> _syncLearned(User user) async {
-    final prefs = await SharedPreferences.getInstance();
-    final a = prefs.getStringList(prefKey('A_learned')) ?? [];
-    final b = prefs.getStringList(prefKey('B_learned')) ?? [];
-    final c = prefs.getStringList(prefKey('C_learned')) ?? [];
-    await _db.collection('users').doc(user.uid).set({
+      },
       'learned': {
-        'A': a,
-        'B': b,
-        'C': c,
+        for (final l in const ['A', 'B', 'C']) l: list('${l}_learned'),
         'updated_at': FieldValue.serverTimestamp(),
-      }
-    }, SetOptions(merge: true));
+      },
+    };
   }
+
+  /// Seviyelerde kalınan yer (tek yazma için alan haritası).
+  Map<String, dynamic> _progressPayload(SharedPreferences prefs) => {
+    'progress': {
+      for (final l in const ['A', 'B', 'C'])
+        l: prefs.getInt(prefKey('${l}_word_index')) ?? 1,
+      'updated_at': FieldValue.serverTimestamp(),
+    },
+  };
 
   /// Firestore'daki kullanıcı dökümanını gerçek zamanlı dinler ve
   /// uzak tarafta "updated_at" bizde kayıtlı zamandan daha yeni ise

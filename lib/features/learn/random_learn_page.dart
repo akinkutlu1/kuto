@@ -675,7 +675,7 @@ class _RandomLearnPageState extends State<RandomLearnPage> {
     _next();
     final prefs = await SharedPreferences.getInstance();
     await writeIntSetPref(prefs, '${w.level}_learned', _known[w.level]!);
-    SyncService().syncAll();
+    SyncService().scheduleLevelSync();
     if (!mounted || wasKnown) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -693,7 +693,7 @@ class _RandomLearnPageState extends State<RandomLearnPage> {
                 '${w.level}_learned',
                 _known[w.level]!,
               );
-              SyncService().syncAll();
+              SyncService().scheduleLevelSync();
             },
           ),
         ),
@@ -708,7 +708,7 @@ class _RandomLearnPageState extends State<RandomLearnPage> {
     });
     final prefs = await SharedPreferences.getInstance();
     await writeIntSetPref(prefs, '${w.level}_favorites', _favs[w.level]!);
-    SyncService().syncAll();
+    SyncService().scheduleLevelSync();
   }
 
   Future<void> _setPref(String key, bool v) async {
