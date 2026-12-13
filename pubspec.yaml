@@ -75,11 +75,19 @@ flutter:
     
 
 # App icon generation config
+# Simge görselleri koddan üretilir: flutter test tool/render_kuto_test.dart
 flutter_launcher_icons:
-  image_path: "assets/appicon.png"
+  image_path: "assets/icon/app_icon.png"
   android: true
   ios: true
   remove_alpha_ios: true
+  adaptive_icon_background: "#5C3BB0"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  web:
+    generate: true
+    image_path: "assets/icon/app_icon.png"
+    background_color: "#3F51B5"
+    theme_color: "#3F51B5"
 
 
   # An image asset can refer to one or more resolution-specific "variants", see

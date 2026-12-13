@@ -15,6 +15,7 @@ import '../../core/services/sync_service.dart';
 import 'word_game_logic.dart';
 import '../../core/tts/english_tts.dart';
 import '../cards/text_card.dart';
+import '../../core/mascot/kuto_mascot.dart';
 
 /// Kelime Oyunu
 ///
@@ -581,12 +582,13 @@ class _WordGamePageState extends State<WordGamePage> {
       ),
       child: Column(
         children: [
-          Icon(
-            _newRecord ? Icons.emoji_events : Icons.sports_esports,
-            size: 56,
-            color: _newRecord
-                ? Colors.amber
-                : Theme.of(context).colorScheme.primary,
+          KutoMascot(
+            size: 110,
+            mood: _newRecord
+                ? KutoMood.happy
+                : _game.score == 0
+                ? KutoMood.sad
+                : KutoMood.idle,
           ),
           const SizedBox(height: 8),
           Text(

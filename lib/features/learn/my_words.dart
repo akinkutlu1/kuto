@@ -5,6 +5,7 @@ import '../../core/services/sync_service.dart';
 import '../../core/tts/english_tts.dart';
 import '../cards/text_card.dart';
 import '../cards/word_card.dart' show loadLevelWords;
+import '../../core/mascot/kuto_mascot.dart';
 
 class MyWordsPage extends StatefulWidget {
   final String levelLetter; // 'A', 'B', or 'C'
@@ -163,9 +164,16 @@ class _MyWordsPageState extends State<MyWordsPage> {
             ? const Center(
                 child: Padding(
                   padding: EdgeInsets.all(24.0),
-                  child: Text(
-                    'Henüz bu seviyede öğrendiğiniz kelime yok.',
-                    textAlign: TextAlign.center,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      KutoMascot(size: 120, mood: KutoMood.sleep),
+                      SizedBox(height: 12),
+                      Text(
+                        'Henüz bu seviyede öğrendiğiniz kelime yok.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
                 ),
               )

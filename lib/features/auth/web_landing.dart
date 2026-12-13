@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'auth.dart' show AuthCard;
 import '../cards/word_card.dart';
 import '../../core/tts/english_tts.dart';
+import '../../core/mascot/kuto_mascot.dart';
 
 /// Web açılış sayfası: giriş yapmamış ziyaretçiye uygulamayı tanıtır ve
 /// yanında giriş / kayıt kartını gösterir.
@@ -325,7 +326,7 @@ class _Brand extends StatelessWidget {
               ),
             ],
           ),
-          child: const Icon(Icons.auto_stories_rounded, color: Colors.white),
+          child: const KutoMascot(size: 44),
         ),
         const SizedBox(width: 12),
         const Text(

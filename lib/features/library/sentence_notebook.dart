@@ -4,6 +4,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 import 'sentence_notebook_service.dart';
 import '../../core/tts/english_tts.dart';
+import '../../core/mascot/kuto_mascot.dart';
 
 /// Cümle & Bağlam Defterim
 ///
@@ -453,7 +454,9 @@ class _SentenceNotebookPageState extends State<SentenceNotebookPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(searching ? Icons.search_off : Icons.format_quote, size: 64, color: Colors.grey),
+            searching
+                ? const Icon(Icons.search_off, size: 64, color: Colors.grey)
+                : const KutoMascot(size: 110),
             const SizedBox(height: 16),
             Text(
               searching ? 'Uygun kayıt bulunamadı' : 'Henüz cümle veya bağlam eklenmemiş',

@@ -21,6 +21,7 @@ import 'features/verbs/learn_verbs.dart';
 import 'features/translate/translate_learn.dart';
 import 'features/library/library_page.dart';
 import 'features/review/review_today_card.dart';
+import 'core/mascot/kuto_mascot.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -506,11 +507,7 @@ class FavoritesScreen extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.favorite_border,
-              size: 64,
-              color: Colors.grey,
-            ),
+            KutoMascot(size: 110),
             SizedBox(height: 16),
             Text(
               'Henüz favori kelime yok',

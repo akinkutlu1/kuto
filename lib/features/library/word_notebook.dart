@@ -5,6 +5,7 @@ import '../../core/services/sync_service.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'dart:async';
 import '../../core/tts/english_tts.dart';
+import '../../core/mascot/kuto_mascot.dart';
 
 class WordNotebookPage extends StatefulWidget {
   const WordNotebookPage({super.key});
@@ -575,11 +576,7 @@ class _WordNotebookPageState extends State<WordNotebookPage> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  Icons.book_outlined,
-                  size: 64,
-                  color: Colors.grey,
-                ),
+                const KutoMascot(size: 110),
                 const SizedBox(height: 16),
                 const Text(
                   'Henüz kelime eklenmemiş',

@@ -11,6 +11,7 @@ import '../cards/text_card.dart';
 import '../cards/word_card.dart';
 import '../library/word_notebook.dart';
 import '../../core/tts/english_tts.dart';
+import '../../core/mascot/kuto_mascot.dart';
 
 const _accentA = Color(0xFFEC407A);
 const _accentB = Color(0xFFFF7043);
@@ -892,13 +893,9 @@ class _EmptyState extends StatelessWidget {
                 color: _accentA.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                filtered
-                    ? Icons.search_off_rounded
-                    : Icons.star_outline_rounded,
-                size: 46,
-                color: _accentA,
-              ),
+              child: filtered
+                  ? Icon(Icons.search_off_rounded, size: 46, color: _accentA)
+                  : const KutoMascot(size: 80),
             ),
             const SizedBox(height: 16),
             Text(

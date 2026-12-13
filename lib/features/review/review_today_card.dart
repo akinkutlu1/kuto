@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'review_page.dart';
 import 'review_service.dart';
+import '../../core/mascot/kuto_mascot.dart';
 
 /// "Günün Tekrarı" kartı: bugün kaç tekrar/yeni kart olduğunu gösterir,
 /// dokununca tekrar oturumunu açar. Öğren ekranında ve Kütüphanem'de kullanılır.
@@ -104,18 +105,21 @@ class _ReviewTodayCardState extends State<ReviewTodayCard> {
           child: Row(
             children: [
               Container(
-                width: 52,
-                height: 52,
+                width: 60,
+                height: 60,
                 decoration: BoxDecoration(
                   color: Colors.white.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(
-                  finished
-                      ? Icons.check_circle_outline
-                      : Icons.replay_circle_filled_outlined,
-                  color: Colors.white,
-                  size: 30,
+                // Kuto: tekrar varsa bekler, bittiyse sevinir, defter boşsa uyur.
+                child: KutoMascot(
+                  size: 60,
+                  interactive: false,
+                  mood: finished
+                      ? KutoMood.happy
+                      : empty
+                      ? KutoMood.sleep
+                      : KutoMood.idle,
                 ),
               ),
               const SizedBox(width: 16),
