@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyB2fEDlInl3VVRo315JfkMjNQqdhWHzG4Y',
-    appId: '1:355136980423:android:5f251188d79b6a7a2385e2',
+    appId: '1:355136980423:android:6e147819d2a84a9b2385e2',
     messagingSenderId: '355136980423',
     projectId: 'learn-word-571c0',
     storageBucket: 'learn-word-571c0.firebasestorage.app',
@@ -59,20 +59,20 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCnFmuf6xaYvcLqc6V-jKmedvbyDAFriI8',
-    appId: '1:355136980423:ios:78642fd60575ed492385e2',
+    appId: '1:355136980423:ios:7aa249129b62328c2385e2',
     messagingSenderId: '355136980423',
     projectId: 'learn-word-571c0',
     storageBucket: 'learn-word-571c0.firebasestorage.app',
-    iosBundleId: 'com.example.learnWords',
+    iosBundleId: 'com.akinkutlu.kuto',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyCnFmuf6xaYvcLqc6V-jKmedvbyDAFriI8',
-    appId: '1:355136980423:ios:78642fd60575ed492385e2',
+    appId: '1:355136980423:ios:7aa249129b62328c2385e2',
     messagingSenderId: '355136980423',
     projectId: 'learn-word-571c0',
     storageBucket: 'learn-word-571c0.firebasestorage.app',
-    iosBundleId: 'com.example.learnWords',
+    iosBundleId: 'com.akinkutlu.kuto',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(

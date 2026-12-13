@@ -6,13 +6,6 @@ import 'package:learn_words/features/cards/text_card.dart';
 import 'package:learn_words/features/game/word_game_logic.dart';
 
 void main() {
-  test('kelime listesi ayrıştırılır (CRLF ve iki format)', () {
-    final m = parseWordList(
-      '1. about\r\n2. absurd\r\n\r\n3 take off\n x. bad\n',
-    );
-    expect(m, {1: 'about', 2: 'absurd', 3: 'take off'});
-  });
-
   test('gerçek seviye kartlarında beklenen kelime sayısı', () {
     for (final (level, count) in [('A', 1151), ('B', 1153), ('C', 1160)]) {
       final m = parseTextCards(

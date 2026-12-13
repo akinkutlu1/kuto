@@ -1,4 +1,5 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../account/account_page.dart';
@@ -8,6 +9,8 @@ import 'sign_in.dart';
 import 'sign_up.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../core/services/sync_service.dart';
+import '../../core/mascot/kuto_mascot.dart';
+import 'google_auth.dart';
 
 // ── AuthScreen ────────────────────────────────────────────────────────────────
 
@@ -196,6 +199,7 @@ class _EmbeddedSignInState extends State<_EmbeddedSignIn> {
               loading: _loading,
               onTap: _submit,
             ),
+            const GoogleSignInSection(),
             const SizedBox(height: 14),
             _SecondaryLink(
               text: 'Hesabin yok mu?',
@@ -247,21 +251,10 @@ class _EmbeddedSignUpState extends State<_EmbeddedSignUp> {
       final user = cred.user;
       if (user != null) {
         await user.updateDisplayName(name);
-        await FirebaseFirestore.instance
-            .collection('waiting_list')
-            .doc(user.uid)
-            .set({
-          'uid': user.uid,
-          'name': name,
-          'email': email,
-          'status': 'pending',
-          'createdAt': FieldValue.serverTimestamp(),
-          'platform': kIsWeb ? 'web' : 'mobile',
-        });
+        await user.sendEmailVerification();
       }
       if (!mounted) return;
-      _snack('Kaydiniz alindi, onay bekleniyor.');
-      widget.onBackToSignIn();
+      _snack('Kaydın alındı, doğrulama e-postası gönderildi.');
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       _snack(e.message ?? 'Kayit basarisiz');
@@ -328,6 +321,7 @@ class _EmbeddedSignUpState extends State<_EmbeddedSignUp> {
             ),
             const SizedBox(height: 24),
             _PrimaryBtn(label: 'Kaydol', loading: _loading, onTap: _submit),
+            const GoogleSignInSection(),
             const SizedBox(height: 14),
             _SecondaryLink(
               text: 'Zaten hesabin var mi?',
@@ -520,33 +514,112 @@ class _SecondaryLink extends StatelessWidget {
   }
 }
 
-// ── AuthFlowGuard + WaitingListPage ───────────────────────────────────────────
+// ── AuthFlowGuard + VerifyEmailPage ───────────────────────────────────────────
 
 class AuthFlowGuard {
   AuthFlowGuard._();
   static final ValueNotifier<bool> isSigningUp = ValueNotifier<bool>(false);
 }
 
-class WaitingListPage extends StatelessWidget {
+/// Yeni hesap e-postasını doğrulayana kadar gösterilir. Doğrulamayı birkaç
+/// saniyede bir kendisi de denetler; doğrulanınca [onVerified] çağrılır.
+class VerifyEmailPage extends StatefulWidget {
   final User user;
-  final String status;
+  final VoidCallback onVerified;
 
-  const WaitingListPage({super.key, required this.user, this.status = 'pending'});
+  const VerifyEmailPage({
+    super.key,
+    required this.user,
+    required this.onVerified,
+  });
+
+  @override
+  State<VerifyEmailPage> createState() => _VerifyEmailPageState();
+}
+
+class _VerifyEmailPageState extends State<VerifyEmailPage> {
+  Timer? _poll;
+  Timer? _cooldownTimer;
+  int _cooldown = 0;
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _poll = Timer.periodic(const Duration(seconds: 5), (_) => _check());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _cooldownTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<bool> _check({bool manual = false}) async {
+    if (_checking) return false;
+    _checking = true;
+    try {
+      await widget.user.reload();
+      final verified =
+          FirebaseAuth.instance.currentUser?.emailVerified ?? false;
+      if (verified) {
+        _poll?.cancel();
+        widget.onVerified();
+      } else if (manual && mounted) {
+        _snack('E-posta henüz doğrulanmamış görünüyor.');
+      }
+      return verified;
+    } catch (_) {
+      if (manual && mounted) _snack('Bağlantı kurulamadı, tekrar dene.');
+      return false;
+    } finally {
+      _checking = false;
+    }
+  }
+
+  Future<void> _resend() async {
+    try {
+      await widget.user.sendEmailVerification();
+      if (!mounted) return;
+      _snack('Doğrulama e-postası tekrar gönderildi.');
+      setState(() => _cooldown = 60);
+      _cooldownTimer?.cancel();
+      _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+        if (!mounted || _cooldown <= 1) {
+          t.cancel();
+          if (mounted) setState(() => _cooldown = 0);
+          return;
+        }
+        setState(() => _cooldown--);
+      });
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      _snack(
+        e.code == 'too-many-requests'
+            ? 'Çok sık denendi, biraz sonra tekrar dene.'
+            : 'Gönderilemedi: ${e.message ?? e.code}',
+      );
+    }
+  }
+
+  void _snack(String msg) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(msg)));
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final name = user.displayName?.trim();
+    final muted = dark ? Colors.white60 : Colors.black54;
     return Scaffold(
       body: Container(
         color: dark ? const Color(0xFF0F0F0F) : const Color(0xFFF5F7FA),
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Padding(
-              padding: const EdgeInsets.all(32),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
               child: Container(
-                padding: const EdgeInsets.all(32),
+                padding: const EdgeInsets.all(28),
                 decoration: BoxDecoration(
                   color: dark ? const Color(0xFF1A1A1A) : Colors.white,
                   borderRadius: BorderRadius.circular(20),
@@ -555,80 +628,76 @@ class WaitingListPage extends StatelessWidget {
                         ? Colors.white.withOpacity(0.07)
                         : Colors.black.withOpacity(0.07),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(dark ? 0.4 : 0.08),
-                      blurRadius: 24,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        color: Colors.orange.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Icon(Icons.hourglass_top_rounded,
-                          size: 36, color: Colors.orange),
-                    ),
-                    const SizedBox(height: 24),
-                    const Text('Onay Bekleniyor',
-                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Kaydiniz alindi. Yonetici hesabinizi onayladiktan sonra uygulamayi kullanabilirsiniz.',
-                      textAlign: TextAlign.center,
+                    const KutoMascot(size: 110),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'E-postanı doğrula',
                       style: TextStyle(
-                          fontSize: 14,
-                          color: dark ? Colors.white54 : Colors.black54,
-                          height: 1.5),
-                    ),
-                    const SizedBox(height: 20),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: dark
-                            ? Colors.white.withOpacity(0.05)
-                            : Colors.grey.shade50,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: dark ? Colors.white12 : Colors.black12,
-                        ),
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    ),
+                    const SizedBox(height: 10),
+                    Text.rich(
+                      TextSpan(
                         children: [
-                          if (name != null && name.isNotEmpty)
-                            _InfoRow(label: 'Isim', value: name),
-                          _InfoRow(label: 'E-posta', value: user.email ?? '-'),
-                          _InfoRow(label: 'Durum', value: 'Onay bekleniyor'),
+                          TextSpan(
+                            text: widget.user.email ?? 'E-posta adresine',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const TextSpan(
+                            text:
+                                ' adresine bir doğrulama bağlantısı gönderdik. '
+                                'Bağlantıya tıkla, bu sayfa kendiliğinden '
+                                'açılacak. Gelmediyse istenmeyen (spam) '
+                                'klasörüne de bak.',
+                          ),
                         ],
                       ),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14, color: muted, height: 1.5),
                     ),
                     const SizedBox(height: 24),
                     SizedBox(
                       width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          await SyncService().flushLevelSync();
-                          await FirebaseAuth.instance.signOut();
-                        },
-                        icon: const Icon(Icons.logout, size: 16),
-                        label: const Text('Cikis Yap'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red,
-                          side: const BorderSide(color: Colors.red),
+                      child: FilledButton.icon(
+                        onPressed: () => _check(manual: true),
+                        icon: const Icon(Icons.verified_outlined, size: 18),
+                        label: const Text('Doğruladım, devam et'),
+                        style: FilledButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _cooldown > 0 ? null : _resend,
+                        icon: const Icon(Icons.forward_to_inbox, size: 18),
+                        label: Text(
+                          _cooldown > 0
+                              ? 'Tekrar gönder ($_cooldown sn)'
+                              : 'E-postayı tekrar gönder',
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextButton.icon(
+                      onPressed: () async {
+                        await SyncService().flushLevelSync();
+                        await FirebaseAuth.instance.signOut();
+                      },
+                      icon: const Icon(Icons.logout, size: 16),
+                      label: const Text('Çıkış yap'),
+                      style: TextButton.styleFrom(foregroundColor: Colors.red),
                     ),
                   ],
                 ),
@@ -636,30 +705,6 @@ class WaitingListPage extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final String label;
-  final String value;
-  const _InfoRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          Text('$label: ',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-          Expanded(
-            child: Text(value,
-                style: const TextStyle(fontSize: 13),
-                overflow: TextOverflow.ellipsis),
-          ),
-        ],
       ),
     );
   }

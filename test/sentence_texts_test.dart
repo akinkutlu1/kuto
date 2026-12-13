@@ -24,6 +24,7 @@ void main() {
     // 1'den başlayıp aralıksız devam etmeli.
     final keys = m.keys.toList();
     expect(keys, List.generate(keys.length, (i) => i + 1));
-    expect(keys.length, lessThanOrEqualTo(3540));
+    // Asıl cümleler + her konuya eklenen ek cümleler.
+    expect(keys.length, totalSentenceCount);
   });
 }

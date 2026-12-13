@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../core/services/sync_service.dart';
 import 'sign_up.dart';
+import 'google_auth.dart';
 
 class SignInPage extends StatefulWidget {
   final bool popOnSuccess;
@@ -179,6 +180,11 @@ class _SignInPageState extends State<SignInPage> {
                             ? const SizedBox(width: 20, height: 20,
                                 child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                             : const Text('Giris Yap'),
+                      ),
+                      GoogleSignInSection(
+                        onSignedIn: () {
+                          if (widget.popOnSuccess) Navigator.of(context).pop();
+                        },
                       ),
                       if (widget.showSignUpAction) ...[
                         const SizedBox(height: 14),

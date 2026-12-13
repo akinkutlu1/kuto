@@ -32,28 +32,6 @@ Map<String, int> bestScoreFields(Map<String, dynamic> data) {
   return out;
 }
 
-/// "1. about" / "1 about" satırlarından {1: about} haritası.
-Map<int, String> parseWordList(String content) {
-  final map = <int, String>{};
-  for (final raw in content.split('\n')) {
-    final line = raw.trim();
-    if (line.isEmpty) continue;
-    final dot = line.indexOf('.');
-    int idx;
-    String word;
-    if (dot > 0) {
-      idx = int.tryParse(line.substring(0, dot).trim()) ?? -1;
-      word = line.substring(dot + 1).trim();
-    } else {
-      final parts = line.split(RegExp(r'\s+'));
-      idx = int.tryParse(parts.first) ?? -1;
-      word = parts.skip(1).join(' ').trim();
-    }
-    if (idx > 0 && word.isNotEmpty) map[idx] = word;
-  }
-  return map;
-}
-
 /// Desteden kart çeker; havuz bitene kadar aynı kelime tekrar gelmez.
 class GameDeck {
   final List<int> _pool;

@@ -1,8 +1,5 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'auth.dart';
 
 class SignUpPage extends StatefulWidget {
@@ -42,21 +39,12 @@ class _SignUpPageState extends State<SignUpPage> {
       final user = cred.user;
       if (user != null) {
         await user.updateDisplayName(name);
-        await FirebaseFirestore.instance.collection('waiting_list').doc(user.uid).set({
-          'uid': user.uid,
-          'name': name,
-          'email': email,
-          'status': 'pending',
-          'createdAt': FieldValue.serverTimestamp(),
-          'platform': kIsWeb ? 'web' : 'mobile',
-        });
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool('waiting_list_pending_${user.uid}', true);
+        await user.sendEmailVerification();
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Kaydınız alındı, bekleme listesine eklendiniz.'),
+          content: Text('Kaydın alındı, doğrulama e-postası gönderildi.'),
         ),
       );
       Navigator.of(context).pop();
@@ -66,7 +54,6 @@ class _SignUpPageState extends State<SignUpPage> {
         SnackBar(content: Text(e.message ?? 'Kayıt başarısız')),
       );
     } catch (e) {
-      // Bekleme listesi kaydedilemezse onaysız geçişi engelle.
       try {
         await FirebaseAuth.instance.signOut();
       } catch (_) {}

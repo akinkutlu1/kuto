@@ -616,7 +616,7 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      '© ${DateTime.now().year} Kuto · Kayıt sonrası hesabın yönetici onayıyla açılır.',
+      '© ${DateTime.now().year} Kuto · Kayıt sonrası e-posta adresini doğrulaman yeterli.',
       textAlign: TextAlign.center,
       style: TextStyle(color: Colors.white.withOpacity(0.45), fontSize: 12),
     );

@@ -9,6 +9,7 @@ import 'features/cards/card_order.dart';
 import 'features/learn/learn_word.dart';
 import 'features/favorites/favorites.dart';
 import 'features/learn/random_learn_page.dart';
+import 'features/auth/access_logic.dart';
 import 'features/auth/auth.dart';
 import 'features/auth/sign_in.dart';
 import 'features/auth/web_landing.dart';
@@ -551,20 +552,27 @@ class _AuthGateState extends State<_AuthGate> {
     });
   }
 
-  Future<void> _setLocalPending(String uid, bool pending) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('waiting_list_pending_$uid', pending);
-    } catch (_) {}
+  Widget _active(User user) {
+    _ensureSynced(user);
+    return const MainScreen();
   }
 
-  Future<bool> _getLocalPending(String uid) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      return prefs.getBool('waiting_list_pending_$uid') ?? false;
-    } catch (_) {
-      return false;
-    }
+  /// Hesap açık mı, yoksa e-posta doğrulaması mı bekleniyor?
+  Widget _gate(User user, {required bool isAdmin, String? waitingStatus}) {
+    final current = FirebaseAuth.instance.currentUser;
+    final state = accessFor(
+      isAdmin: isAdmin,
+      emailVerified: (current ?? user).emailVerified,
+      waitingStatus: waitingStatus,
+      createdAt: user.metadata.creationTime,
+    );
+    if (state == AccessState.active) return _active(user);
+    return VerifyEmailPage(
+      user: user,
+      onVerified: () {
+        if (mounted) setState(() {});
+      },
+    );
   }
 
   @override
@@ -601,53 +609,29 @@ class _AuthGateState extends State<_AuthGate> {
                   .doc(user.uid)
                   .snapshots(),
               builder: (context, adminSnapshot) {
-                if (adminSnapshot.data?.exists == true) {
-                  _setLocalPending(user.uid, false);
-                  _ensureSynced(user);
-                  return const MainScreen();
-                }
+                final isAdmin = adminSnapshot.data?.exists == true;
+                final verified =
+                    (FirebaseAuth.instance.currentUser ?? user).emailVerified;
+                if (isAdmin || verified) return _active(user);
+                // Doğrulanmamışsa eski yönetici onayı düzenine bakılır.
                 return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                   stream: FirebaseFirestore.instance
                       .collection('waiting_list')
                       .doc(user.uid)
                       .snapshots(),
                   builder: (context, waitSnapshot) {
-                    if (waitSnapshot.connectionState == ConnectionState.waiting &&
+                    if (waitSnapshot.connectionState ==
+                            ConnectionState.waiting &&
                         !waitSnapshot.hasData) {
                       return const Scaffold(
                         body: Center(child: CircularProgressIndicator()),
                       );
                     }
-                    if (waitSnapshot.hasError) {
-                      return FutureBuilder<bool>(
-                        future: _getLocalPending(user.uid),
-                        builder: (context, localSnap) {
-                          if (localSnap.connectionState != ConnectionState.done) {
-                            return const Scaffold(
-                              body: Center(child: CircularProgressIndicator()),
-                            );
-                          }
-                          if (localSnap.data == true) {
-                            return WaitingListPage(user: user);
-                          }
-                          _ensureSynced(user);
-                          return const MainScreen();
-                        },
-                      );
-                    }
-
                     final doc = waitSnapshot.data;
-                    if (doc != null && doc.exists) {
-                      final status = doc.data()?['status']?.toString() ?? 'pending';
-                      if (status != 'approved') {
-                        _setLocalPending(user.uid, true);
-                        return WaitingListPage(user: user, status: status);
-                      }
-                      _setLocalPending(user.uid, false);
-                    }
-                    // Daha önce kaydolan (waiting_list kaydı olmayan) ve onaylanan kullanıcılar aktif kullanır.
-                    _ensureSynced(user);
-                    return const MainScreen();
+                    final status = doc != null && doc.exists
+                        ? (doc.data()?['status']?.toString() ?? 'pending')
+                        : null;
+                    return _gate(user, isAdmin: false, waitingStatus: status);
                   },
                 );
               },

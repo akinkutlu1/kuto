@@ -1,0 +1,70 @@
+rules_version = '2';
+
+// Kuto Firestore güvenlik kuralları.
+// Testler: firestore_tests/ (README'de nasıl çalıştırılacağı yazıyor).
+// Yayınlamak için: firebase deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Kişisel veriler (seviyeler, defterler, ilerleme, avatar...) ve alt
+    // koleksiyonları (sentence_guesses, sentence_progress): yalnızca sahibi.
+    match /users/{uid} {
+      allow read, write: if isSelf(uid);
+
+      match /{document=**} {
+        allow read, write: if isSelf(uid);
+      }
+    }
+
+    // Yönetici listesi: herkes yalnızca kendi kaydının varlığını görebilir;
+    // yönetici eklemek sadece Firebase konsolundan yapılır.
+    match /admins/{uid} {
+      allow get: if isSelf(uid);
+      allow list, write: if false;
+    }
+
+    // Eski yönetici onayı düzeni. Yeni kayıtlar e-posta doğrulamasıyla açılır;
+    // eski sürümdeki uygulamalar hâlâ "pending" kaydı oluşturabilir.
+    match /waiting_list/{uid} {
+      allow get: if isSelf(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSelf(uid)
+        && request.resource.data.status == 'pending';
+      allow update, delete: if isAdmin();
+    }
+
+    // Kelime oyunu skorları: liderlik tablosu için giriş yapan herkes okur,
+    // her kullanıcı yalnızca kendi belgesini yazar.
+    match /game_scores/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isSelf(uid) && validPublicName();
+      allow delete: if isSelf(uid);
+    }
+
+    // Fiil sınavı skoru: yalnızca sahibi.
+    match /verb_scores/{uid} {
+      allow read, write: if isSelf(uid);
+    }
+
+    // Herkese açık belgede görünen isim kısa bir metin olmalı.
+    function validPublicName() {
+      let d = request.resource.data;
+      return !('name' in d) || (d.name is string && d.name.size() <= 40);
+    }
+
+    // Yukarıda adı geçmeyen her şey kapalıdır (Firestore varsayılanı).
+  }
+}

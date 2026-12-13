@@ -13,6 +13,7 @@ import '../../core/services/sync_service.dart';
 import '../verbs/verbs_data.dart';
 import '../verbs/verbs_progress_service.dart';
 import '../cards/word_card.dart';
+import '../auth/google_auth.dart';
 
 /// Giriş yapılmış kullanıcının Hesabım sayfası.
 /// Geniş ekranda (>= 900 px) iki sütun, mobilde tek sütun.
@@ -491,6 +492,8 @@ class _AccountPageState extends State<AccountPage> {
             subtitle: 'Sıralamalarda da bu isim görünür',
             onTap: _editName,
           ),
+          // Yalnızca Google ile giren hesapların şifresi yoktur.
+          if (hasPasswordLogin(_user))
           _ActionRow(
             icon: Icons.password_rounded,
             color: Colors.indigo,
@@ -743,6 +746,14 @@ class _ActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Renkli kart içinde dokunma dalgası görünsün diye kendi Material'ı var.
+    return Material(
+      type: MaterialType.transparency,
+      child: _tile(context),
+    );
+  }
+
+  Widget _tile(BuildContext context) {
     return ListTile(
       onTap: onTap,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
