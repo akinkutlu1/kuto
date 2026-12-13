@@ -3,7 +3,8 @@
 //   flutter test tool/render_kuto_test.dart
 //
 // Çıktılar: assets/mascot/kuto_sheet.png (ruh hâlleri yan yana, inceleme
-// için), assets/icon/app_icon.png (1024, zeminli) ve
+// için), assets/mascot/kuto_stickers.png (profil çıkartmaları),
+// assets/icon/app_icon.png (1024, zeminli) ve
 // assets/icon/app_icon_foreground.png (1024, saydam; Android uyarlanabilir
 // simgesi). Ardından simgeler için: dart run flutter_launcher_icons
 import 'dart:io';
@@ -12,6 +13,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learn_words/core/mascot/kuto_painter.dart';
+import 'package:learn_words/features/account/account_logic.dart';
 
 Future<void> _save(
   String path,
@@ -68,6 +70,38 @@ void main() {
       'assets/icon/app_icon_foreground.png',
       const Size(1024, 1024),
       (c, s) => paintKutoIcon(c, s, background: false),
+    );
+    // Profil çıkartmaları: 5 sütunluk ızgara, yuvarlatılmış köşeler.
+    const tile = 220.0, gap = 24.0, cols = 5;
+    final rows = (kStickers.length / cols).ceil();
+    await _save(
+      'assets/mascot/kuto_stickers.png',
+      Size(cols * (tile + gap) + gap, rows * (tile + gap) + gap),
+      (c, s) {
+        c.drawRect(Offset.zero & s, Paint()..color = const Color(0xFFF5F5F7));
+        for (var i = 0; i < kStickers.length; i++) {
+          final st = kStickers[i];
+          final o = Offset(
+            gap + (i % cols) * (tile + gap),
+            gap + (i ~/ cols) * (tile + gap),
+          );
+          c.save();
+          c.translate(o.dx, o.dy);
+          c.clipRRect(
+            RRect.fromRectAndRadius(
+              const Rect.fromLTWH(0, 0, tile, tile),
+              const Radius.circular(tile * 0.3),
+            ),
+          );
+          paintKutoSticker(
+            c,
+            const Size(tile, tile),
+            st.look,
+            background: [Color(st.colorA), Color(st.colorB)],
+          );
+          c.restore();
+        }
+      },
     );
   });
 }

@@ -81,8 +81,7 @@ class _KutoMascotState extends State<KutoMascot>
             child: AnimatedBuilder(
               animation: _c,
               builder: (context, _) {
-                final burst =
-                    _burstUntil != null && _clock < _burstUntil!;
+                final burst = _burstUntil != null && _clock < _burstUntil!;
                 final mood = burst ? KutoMood.happy : widget.mood;
                 return CustomPaint(
                   painter: _KutoPainter(
@@ -105,7 +104,9 @@ KutoPose kutoPoseAt(KutoMood mood, double t) {
 
   // Her 4 saniyede bir 0,18 sn'lik göz kırpma.
   final b = t % 4.0;
-  final blink = b > 3.0 && b < 3.18 ? math.sin(math.pi * (b - 3.0) / 0.18) : 0.0;
+  final blink = b > 3.0 && b < 3.18
+      ? math.sin(math.pi * (b - 3.0) / 0.18)
+      : 0.0;
 
   switch (mood) {
     case KutoMood.idle:

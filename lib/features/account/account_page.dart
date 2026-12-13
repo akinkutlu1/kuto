@@ -481,7 +481,7 @@ class _AccountPageState extends State<AccountPage> {
               icon: Icons.emoji_emotions_outlined,
               color: Colors.orange,
               title: 'Profil çıkartması',
-              subtitle: '10 çıkartmadan birini seç',
+              subtitle: '${kStickers.length} Kuto çıkartmasından birini seç',
               onTap: () => showStickerPicker(context, initials: _initials),
             ),
           _ActionRow(

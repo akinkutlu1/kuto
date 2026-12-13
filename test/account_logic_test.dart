@@ -2,12 +2,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:learn_words/features/account/account_logic.dart';
 
 void main() {
-  test('10 benzersiz çıkartma', () {
-    expect(kStickers.length, 10);
-    expect(kStickers.map((s) => s.id).toSet().length, 10);
-    expect(stickerById('cat')?.emoji, '🐱');
+  test('benzersiz Kuto çıkartmaları', () {
+    expect(kStickers.length, greaterThanOrEqualTo(20));
+    expect(kStickers.map((s) => s.id).toSet().length, kStickers.length);
+    expect(kStickers.map((s) => s.name).toSet().length, kStickers.length);
+    expect(stickerById('kuto_grad')?.name, 'Mezun');
     expect(stickerById('yok'), isNull);
     expect(stickerById(null), isNull);
+  });
+
+  test('eski emoji çıkartmaları Kuto\'ya çevrilir', () {
+    for (final old in [
+      'fox',
+      'cat',
+      'panda',
+      'owl',
+      'frog',
+      'lion',
+      'octopus',
+      'rocket',
+      'books',
+      'star',
+    ]) {
+      final s = stickerById(old);
+      expect(s, isNotNull, reason: old);
+      expect(s!.id, startsWith('kuto'));
+    }
   });
 
   test('baş harfler', () {

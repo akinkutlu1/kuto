@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account_logic.dart';
+import '../../core/mascot/kuto_painter.dart';
 import '../../core/services/sync_service.dart';
 
 // ── Profil çıkartması servisi ────────────────────────────────────────────────
@@ -22,7 +23,10 @@ class AvatarService {
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    avatar.value = prefs.getString(SyncService().prefKey('profile_avatar'));
+    // Eski emoji kimlikleri karşılık gelen Kuto çıkartmasına çevrilir.
+    avatar.value = stickerById(
+      prefs.getString(SyncService().prefKey('profile_avatar')),
+    )?.id;
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
     try {
@@ -30,10 +34,9 @@ class AvatarService {
           .collection('users')
           .doc(uid)
           .get();
-      final remote = snap.data()?['avatar'];
-      if (remote is String &&
-          stickerById(remote) != null &&
-          remote != avatar.value) {
+      final raw = snap.data()?['avatar'];
+      final remote = raw is String ? stickerById(raw)?.id : null;
+      if (remote != null && remote != avatar.value) {
         avatar.value = remote;
         await prefs.setString(SyncService().prefKey('profile_avatar'), remote);
       }
@@ -61,7 +64,7 @@ class AvatarService {
 
 // ── Avatar ───────────────────────────────────────────────────────────────────
 
-/// Çıkartma seçiliyse degrade zemin üzerinde emoji, değilse baş harfler.
+/// Çıkartma seçiliyse renkli zeminde Kuto, değilse baş harfler.
 class StickerAvatar extends StatelessWidget {
   final String? stickerId;
   final String initials;
@@ -105,13 +108,7 @@ class StickerAvatar extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      alignment: Alignment.center,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(s.colorA), Color(s.colorB)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
         borderRadius: radius,
         border: Border.all(
           color: Colors.white.withOpacity(0.7),
@@ -125,12 +122,34 @@ class StickerAvatar extends StatelessWidget {
           ),
         ],
       ),
-      child: Text(s.emoji, style: TextStyle(fontSize: size * 0.52)),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: CustomPaint(
+          size: Size.square(size),
+          painter: _StickerPainter(s),
+        ),
+      ),
     );
   }
 }
 
-/// 10 çıkartmalık seçim ızgarası; dokununca hemen kaydeder.
+class _StickerPainter extends CustomPainter {
+  final Sticker sticker;
+  _StickerPainter(this.sticker);
+
+  @override
+  void paint(Canvas canvas, Size size) => paintKutoSticker(
+    canvas,
+    size,
+    sticker.look,
+    background: [Color(sticker.colorA), Color(sticker.colorB)],
+  );
+
+  @override
+  bool shouldRepaint(_StickerPainter old) => old.sticker != sticker;
+}
+
+/// Kuto çıkartmalarının seçim ızgarası; dokununca hemen kaydeder.
 class StickerGrid extends StatelessWidget {
   final String initials;
   final double tileSize;
